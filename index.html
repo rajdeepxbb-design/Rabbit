@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Talking Rabbit - Fun Kids App</title>
+    <style>
+        /* ===== GLOBAL & BASE ===== */
+        * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        body {
+            font-family: 'Comic Sans MS', 'Arial Rounded MT Bold', sans-serif;
+            overflow: hidden; width: 100vw; height: 100vh; position: fixed;
+            background: #e8e8e8; touch-action: none;
+        }
+
+        /* ===== WELCOME SCREEN ===== */
+        #welcomeScreen {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: 1000;
+            display: flex; flex-direction: column; justify-content: center; align-items: center;
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+            transition: opacity 0.5s ease;
+        }
+        .welcome-image {
+            width: 90%; max-width: 400px; border-radius: 30px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3); margin-bottom: 50px;
+            border: 8px solid rgba(255,255,255,0.3);
+            animation: imageFloat 3s ease-in-out infinite;
+        }
+        @keyframes imageFloat { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-15px); } }
+
+        .play-button {
+            padding: 20px 60px; font-size: 32px; font-weight: bold; color: white;
+            background: linear-gradient(180deg, #ff69b4 0%, #ff1493 100%);
+            border: 6px solid #ff1493; border-radius: 60px;
+            box-shadow: 0 15px 40px rgba(255, 20, 147, 0.6);
+            cursor: pointer; animation: playButtonPulse 2s ease-in-out infinite;
+        }
+        @keyframes playButtonPulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.08); } }
+
+        /* ===== MAIN APP SCREEN ===== */
+        #mainScreen { position: fixed; top: 0; left: 0; width: 100%; height: 100%; display: none; }
+        .video-container { position: absolute; width: 100%; height: 100%; background: #fed6e3; }
+        .tom-video { width: 100%; height: 100%; object-fit: cover; position: absolute; display: none; }
+        .tom-video.active { display: block; }
+
+        /* ===== CONTROL PANEL ===== */
+        .control-panel {
+            position: absolute; bottom: 30px; width: 100%;
+            display: flex; justify-content: center; align-items: center;
+            gap: 40px; z-index: 10; opacity: 0; transform: translateY(20px);
+            transition: all 0.5s ease;
+        }
+        .control-panel.show { opacity: 1; transform: translateY(0); }
+
+        .action-button {
+            width: 80px; height: 80px; border-radius: 50%; border: 5px solid #fff;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2); cursor: pointer;
+            display: flex; justify-content: center; align-items: center; font-size: 42px;
+        }
+        .btn-mic { width: 95px; height: 95px; background: #ff1493; }
+
+        /* ===== STATUS & PARTICLES ===== */
+        .status-text {
+            position: absolute; top: 30px; left: 50%; transform: translateX(-50%);
+            background: rgba(139, 92, 246, 0.9); color: white; padding: 10px 25px;
+            border-radius: 30px; font-weight: bold; opacity: 0; transition: 0.3s; z-index: 100;
+        }
+        .status-text.show { opacity: 1; }
+        .particle { position: absolute; pointer-events: none; z-index: 100; animation: floatUp 1.5s forwards; }
+        @keyframes floatUp { to { transform: translateY(-100px); opacity: 0; } }
+        
+        .falling-emoji {
+            position: absolute; top: -50px; z-index: 100; font-size: 30px;
+            animation: fall 4s linear forwards;
+        }
+        @keyframes fall { to { transform: translateY(110vh) rotate(360deg); } }
+
+        /* ===== DIALOG ===== */
+        .exit-dialog {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.8); display: none; justify-content: center; align-items: center; z-index: 2000;
+        }
+        .exit-dialog.show { display: flex; }
+    </style>
+</head>
+<body>
+
+    <div id="welcomeScreen">
+        <img src="tom_welcome.jpg" class="welcome-image" alt="Rabbit">
+        <button class="play-button" id="enterBtn">▶ PLAY</button>
+    </div>
+
+    <div id="mainScreen">
+        <div class="status-text" id="statusText">Ready</div>
+        <div class="video-container">
+            <video id="v-idle" class="tom-video active" playsinline muted loop><source src="tom_standing.mp4" type="video/mp4"></video>
+            <video id="v-listen" class="tom-video" playsinline muted><source src="tom_listing.mp4" type="video/mp4"></video>
+            <video id="v-talk" class="tom-video" playsinline muted><source src="tom_talking.mp4" type="video/mp4"></video>
+            <video id="v-laugh" class="tom-video" playsinline muted><source src="laughing.mp4" type="video/mp4"></video>
+            <video id="v-music" class="tom-video" playsinline muted><source src="music.mp4" type="video/mp4"></video>
+        </div>
+
+        <div class="control-panel" id="controls">
+            <button class="action-button" style="background: #fbbf24;" id="btnLaugh">😄</button>
+            <button class="action-button btn-mic" id="btnMic">🎤</button>
+            <button class="action-button" style="background: #a78bfa;" id="btnMusic">🎵</button>
+        </div>
+    </div>
+
+    <div class="exit-dialog" id="exitDialog">
+        <div style="background: #8b5cf6; padding: 30px; border-radius: 20px; text-align: center; color: white;">
+            <h3>Exit Game?</h3><br>
+            <button id="exitYes" style="padding: 10px 20px; background: #ff1493; border: none; color: white; border-radius: 10px;">YES</button>
+            <button id="exitNo" style="padding: 10px 20px; background: #06b6d4; border: none; color: white; border-radius: 10px;">NO</button>
+        </div>
+    </div>
+
+    <audio id="audioLaugh" src="laughing.wav"></audio>
+    <audio id="audioMusic" src="music.wav"></audio>
+
+    <script>
+        const AppState = { WELCOME: 0, IDLE: 1, BUSY: 2 };
+        let state = AppState.WELCOME;
+        let audioCtx = null;
+
+        // DOM Elements
+        const welcome = document.getElementById('welcomeScreen');
+        const main = document.getElementById('mainScreen');
+        const controls = document.getElementById('controls');
+        const status = document.getElementById('statusText');
+        const videos = document.querySelectorAll('.tom-video');
+
+        function showStatus(txt) {
+            status.innerText = txt; status.classList.add('show');
+            setTimeout(() => status.classList.remove('show'), 2000);
+        }
+
+        function playVid(id) {
+            videos.forEach(v => { v.classList.remove('active'); v.pause(); });
+            const target = document.getElementById(id);
+            target.classList.add('active');
+            target.play().catch(() => {});
+        }
+
+        // Start App
+        document.getElementById('enterBtn').onclick = function() {
+            welcome.style.opacity = '0';
+            setTimeout(() => {
+                welcome.style.display = 'none';
+                main.style.display = 'block';
+                controls.classList.add('show');
+                state = AppState.IDLE;
+                playVid('v-idle');
+            }, 500);
+
+            // Initialize Audio for HopWeb/Mobile
+            window.AudioContext = window.AudioContext || window.webkitAudioContext;
+            audioCtx = new AudioContext();
+            
+            // Wake up videos
+            videos.forEach(v => { v.muted = true; v.play().then(() => v.pause()); });
+        };
+
+        // Laugh Logic
+        document.getElementById('btnLaugh').onclick = () => {
+            if (state !== AppState.IDLE) return;
+            state = AppState.BUSY;
+            playVid('v-laugh');
+            showStatus("Ha Ha Ha!");
+            
+            const a = document.getElementById('audioLaugh');
+            let count = 0;
+            a.onended = () => {
+                count++;
+                if (count < 2) a.play();
+                else { state = AppState.IDLE; playVid('v-idle'); }
+            };
+            a.play();
+            spawnEmojis('😂');
+        };
+
+        // Music Logic
+        document.getElementById('btnMusic').onclick = () => {
+            if (state !== AppState.IDLE) return;
+            state = AppState.BUSY;
+            playVid('v-music');
+            showStatus("Let's Dance!");
+            
+            const a = document.getElementById('audioMusic');
+            let count = 0;
+            a.onended = () => {
+                count++;
+                if (count < 2) a.play();
+                else { state = AppState.IDLE; playVid('v-idle'); }
+            };
+            a.play();
+            spawnEmojis('🎵');
+        };
+
+        function spawnEmojis(char) {
+            for(let i=0; i<15; i++) {
+                setTimeout(() => {
+                    const e = document.createElement('div');
+                    e.className = 'falling-emoji';
+                    e.innerText = char;
+                    e.style.left = Math.random() * 100 + 'vw';
+                    document.body.appendChild(e);
+                    setTimeout(() => e.remove(), 4000);
+                }, i * 200);
+            }
+        }
+
+        // Mic/Talking Logic (Simplified for HopWeb Compatibility)
+        document.getElementById('btnMic').onclick = async () => {
+            if (state !== AppState.IDLE) return;
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                handleMic(stream);
+            } catch (e) {
+                showStatus("Mic Error!");
+            }
+        };
+
+        function handleMic(stream) {
+            state = AppState.BUSY;
+            playVid('v-listen');
+            showStatus("Listening...");
+            
+            const recorder = new MediaRecorder(stream);
+            const chunks = [];
+            recorder.ondataavailable = e => chunks.push(e.data);
+            recorder.onstop = async () => {
+                showStatus("Rabbit Speaking...");
+                playVid('v-talk');
+                const blob = new Blob(chunks);
+                const buffer = await blob.arrayBuffer();
+                const audioBuffer = await audioCtx.decodeAudioData(buffer);
+                
+                const source = audioCtx.createBufferSource();
+                source.buffer = audioBuffer;
+                source.playbackRate.value = 1.5; // High pitch
+                source.connect(audioCtx.destination);
+                source.onended = () => { state = AppState.IDLE; playVid('v-idle'); };
+                source.start();
+            };
+            recorder.start();
+            setTimeout(() => recorder.stop(), 4000);
+        }
+
+        // Exit Logic
+        document.getElementById('exitYes').onclick = () => location.reload();
+        document.getElementById('exitNo').onclick = () => document.getElementById('exitDialog').classList.remove('show');
+    </script>
+</body>
+</html>
